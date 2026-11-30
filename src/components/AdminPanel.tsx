@@ -15,6 +15,7 @@ import {
   DiaBloqueado,
   PromoCantina,
   ConsumoIndividual,
+  RolAcceso,
 } from '../types';
 import { formatearMoneda } from '../utils/turnosLogic';
 import {
@@ -136,6 +137,7 @@ interface AdminPanelProps {
   onCargarHistorialTurnos?: () => Promise<void>;
   onImportarJugadores?: (lista: Omit<Jugador, 'id'>[]) => Promise<void>;
   operadorNombre?: string;
+  rolAcceso?: RolAcceso;
   seccionActiva?: AdminSeccionId;
   onCambiarSeccion?: (s: AdminSeccionId) => void;
   sheetMobileAbierto?: boolean;
@@ -197,15 +199,23 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onCargarHistorialTurnos,
   onImportarJugadores,
   operadorNombre = 'Comisión Directiva',
+  rolAcceso = 'super_admin',
   seccionActiva: seccionProp,
   onCambiarSeccion,
   sheetMobileAbierto: sheetProp,
   onSetSheetMobileAbierto,
 }) => {
-  const [seccionInterna, setSeccionInterna] = useState<AdminSeccionId>('metricas');
+  const esSuperAdmin = rolAcceso === 'super_admin';
+  const [seccionInterna, setSeccionInterna] = useState<AdminSeccionId>(
+    esSuperAdmin ? 'metricas' : 'inventario'
+  );
   const [sheetInterno, setSheetInterno] = useState<boolean>(false);
 
-  const seccion = seccionProp ?? seccionInterna;
+  const seccionRaw = seccionProp ?? seccionInterna;
+  const seccion =
+    !esSuperAdmin && seccionRaw !== 'horarios' && seccionRaw !== 'inventario'
+      ? 'inventario'
+      : seccionRaw;
   const setSeccion = (s: AdminSeccionId) => {
     if (onCambiarSeccion) {
       onCambiarSeccion(s);
@@ -1113,7 +1123,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     }
   };
 
-  const opcionesMenu = [
+  const todasLasOpciones = [
     {
       id: 'metricas' as const,
       label: 'Métricas Diarias',
@@ -1185,6 +1195,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       desc: 'Exportar o importar datos del club',
     },
   ];
+
+  const opcionesMenu = esSuperAdmin
+    ? todasLasOpciones
+    : todasLasOpciones.filter((o) => o.id === 'horarios' || o.id === 'inventario');
 
   const opcionActiva = opcionesMenu.find((o) => o.id === seccion) || opcionesMenu[0];
 

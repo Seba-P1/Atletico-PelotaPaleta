@@ -282,10 +282,16 @@ export default function App() {
   useEffect(() => {
     if (!permisos.esStaff && vistaActiva !== 'turnos') {
       setVistaActiva('turnos');
-    } else if (!permisos.esSuperAdmin && (vistaActiva === 'admin' || vistaActiva === 'torneo')) {
+    } else if (!permisos.esSuperAdmin && vistaActiva === 'torneo') {
       setVistaActiva('turnos');
     }
   }, [permisos.esStaff, permisos.esSuperAdmin, vistaActiva]);
+
+  useEffect(() => {
+    if (permisos.esCantinero && seccionAdmin !== 'horarios' && seccionAdmin !== 'inventario') {
+      setSeccionAdmin('inventario');
+    }
+  }, [permisos.esCantinero, seccionAdmin]);
 
   // Configuración institucional del club
   const [clubConfig, setClubConfig] = useState<ClubConfig>(() => storageService.loadClubConfig());
@@ -879,34 +885,39 @@ export default function App() {
     mostrarToast('Sesión cerrada.');
   };
 
-  // Auto-registro público completo de jugadores (crea ficha + credenciales de ingreso + código opcional)
+  // Auto-registro público completo de jugadores (o simplificado para Cantina)
   const handleRegistrarJugadorPublico = async (datos: NuevoJugadorRegistroInput) => {
     const codigoTrim = datos.codigoAcceso?.trim() || '';
+    const nombreCompleto = `${datos.nombrePila} ${datos.apellido}`.trim();
 
     if (supabaseConectado) {
       try {
         const authRes = await supabaseRepository.signUpJugadorAuth({
           email: datos.email,
           password: datos.password,
-          nombreCompleto: `${datos.nombrePila} ${datos.apellido}`.trim(),
+          nombreCompleto,
           dni: datos.dni,
         });
 
-        const creado = await supabaseRepository.registrarJugadorPublicoRpc(datos);
-        setJugadores((prev) => {
-          const sinDuplicado = prev.filter((item) => item.id !== creado.id);
-          return [...sinDuplicado, creado];
-        });
+        let nombreFinal = nombreCompleto;
+        if (!datos.soloCantina) {
+          const creado = await supabaseRepository.registrarJugadorPublicoRpc(datos);
+          nombreFinal = creado.nombre;
+          setJugadores((prev) => {
+            const sinDuplicado = prev.filter((item) => item.id !== creado.id);
+            return [...sinDuplicado, creado];
+          });
+        }
         setModalRegistroJugadorAbierto(false);
 
         if (authRes.hasSession) {
           setUsuarioAutenticado(true);
           setSessionEmail(datos.email.trim());
-          setNombreUsuario(creado.nombre);
+          setNombreUsuario(nombreFinal);
 
           if (codigoTrim) {
             try {
-              const sessionUpd = await supabaseRepository.canjearCodigoAccesoRpc(codigoTrim, creado.nombre);
+              const sessionUpd = await supabaseRepository.canjearCodigoAccesoRpc(codigoTrim, nombreFinal);
               if (sessionUpd) {
                 setRolAcceso(sessionUpd.rolAcceso);
                 setAdminEmail(sessionUpd.rolAcceso === 'super_admin' ? sessionUpd.email : null);
@@ -915,8 +926,8 @@ export default function App() {
                 }
                 mostrarToast(
                   sessionUpd.rolAcceso === 'super_admin'
-                    ? `¡Bienvenido/a ${creado.nombre}! Acceso de Comisión Directiva activado.`
-                    : `¡Bienvenido/a ${creado.nombre}! Acceso de Cantina y Turnos activado.`
+                    ? `¡Bienvenido/a ${nombreFinal}! Acceso de Comisión Directiva activado.`
+                    : `¡Bienvenido/a ${nombreFinal}! Acceso de Cantina y Turnos activado.`
                 );
                 return;
               }
@@ -924,7 +935,9 @@ export default function App() {
               setRolAcceso('jugador');
               setAdminEmail(null);
               mostrarToast(
-                `Tu ficha se guardó, ${creado.nombre}, pero el código de panel no coincidió. Podés reintentarlo en "Mi Perfil".`
+                datos.soloCantina
+                  ? `Tu cuenta se creó, ${nombreFinal}, pero el código de Cantina no coincidió. Podés reintentarlo en "Mi Perfil".`
+                  : `Tu ficha se guardó, ${nombreFinal}, pero el código de panel no coincidió. Podés reintentarlo en "Mi Perfil".`
               );
               return;
             }
@@ -932,14 +945,14 @@ export default function App() {
 
           setRolAcceso('jugador');
           setAdminEmail(null);
-          mostrarToast(`¡Bienvenido/a ${creado.nombre}! Tu ficha y cuenta quedaron activas.`);
+          mostrarToast(`¡Bienvenido/a ${nombreFinal}! Tu ficha y cuenta quedaron activas.`);
         } else {
           if (codigoTrim) {
             storageService.savePendingAccessCode(datos.email, codigoTrim);
           }
           setConfirmacionRegistroModal({
             estado: 'pendiente',
-            nombre: creado.nombre,
+            nombre: nombreFinal,
             email: datos.email.trim(),
             tieneCodigoPendiente: Boolean(codigoTrim),
           });
@@ -970,52 +983,55 @@ export default function App() {
       etiquetaRol = codeRes.etiquetaRol || '';
     }
 
-    const nuevoLocal: Jugador = {
-      id: Date.now(),
-      nombre: `${datos.nombrePila} ${datos.apellido}`.trim(),
-      nombrePila: datos.nombrePila,
-      apellido: datos.apellido,
-      dni: datos.dni,
-      fechaNacimiento: datos.fechaNacimiento,
-      email: datos.email,
-      telefono: datos.telefono,
-      localidad: datos.localidad,
-      rol: datos.rol,
-      categoria: datos.categoria,
-      manoHabil: datos.manoHabil,
-      esSocioClub: datos.esSocioClub,
-      numeroSocio: datos.numeroSocio,
-      contactoEmergencia: datos.contactoEmergencia,
-      observaciones: datos.observaciones,
-      saldoCuentaCorriente: 0,
-      activo: true,
-      partidosJugados: 0,
-    };
-    setJugadores((prev) => [...prev, nuevoLocal]);
+    const localId = Date.now();
+    if (!datos.soloCantina) {
+      const nuevoLocal: Jugador = {
+        id: localId,
+        nombre: nombreCompleto,
+        nombrePila: datos.nombrePila,
+        apellido: datos.apellido,
+        dni: datos.dni,
+        fechaNacimiento: datos.fechaNacimiento,
+        email: datos.email,
+        telefono: datos.telefono,
+        localidad: datos.localidad,
+        rol: datos.rol,
+        categoria: datos.categoria,
+        manoHabil: datos.manoHabil,
+        esSocioClub: datos.esSocioClub,
+        numeroSocio: datos.numeroSocio,
+        contactoEmergencia: datos.contactoEmergencia,
+        observaciones: datos.observaciones,
+        saldoCuentaCorriente: 0,
+        activo: true,
+        partidosJugados: 0,
+      };
+      setJugadores((prev) => [...prev, nuevoLocal]);
+    }
     storageService.saveLocalAccount({
       email: datos.email,
       password: datos.password,
-      nombre: nuevoLocal.nombre,
-      jugadorId: nuevoLocal.id,
+      nombre: nombreCompleto,
+      jugadorId: datos.soloCantina ? undefined : localId,
       rol: rolAsignado,
     });
     storageService.saveLocalSession({
       esAdmin: rolAsignado === 'super_admin',
       rol: rolAsignado,
       email: datos.email,
-      nombre: nuevoLocal.nombre,
-      jugadorId: nuevoLocal.id,
+      nombre: nombreCompleto,
+      jugadorId: datos.soloCantina ? undefined : localId,
     });
     setUsuarioAutenticado(true);
     setRolAcceso(rolAsignado);
     setAdminEmail(rolAsignado === 'super_admin' ? datos.email.trim() : null);
     setSessionEmail(datos.email.trim());
-    setNombreUsuario(nuevoLocal.nombre);
+    setNombreUsuario(nombreCompleto);
     setModalRegistroJugadorAbierto(false);
     mostrarToast(
       etiquetaRol
-        ? `¡Bienvenido/a ${nuevoLocal.nombre}! Acceso habilitado: ${etiquetaRol}.`
-        : `¡Bienvenido/a ${nuevoLocal.nombre}! Tu cuenta y ficha quedaron guardadas.`
+        ? `¡Bienvenido/a ${nombreCompleto}! Acceso habilitado: ${etiquetaRol}.`
+        : `¡Bienvenido/a ${nombreCompleto}! Tu cuenta y ficha quedaron guardadas.`
     );
   };
 
@@ -1454,8 +1470,8 @@ export default function App() {
       t.costoTotal !== undefined
         ? t.costoTotal
         : hor
-        ? calcularCostoTurno(hor, t.p1, t.p2, jugadores)
-        : 0;
+          ? calcularCostoTurno(hor, t.p1, t.p2, jugadores)
+          : 0;
 
     if (costo <= 0) {
       mostrarToast('Este turno está bonificado (todos pelotaris registrados). No corresponde cobro de cancha.');
@@ -2164,8 +2180,9 @@ export default function App() {
           />
         )}
 
-        {permisos.esSuperAdmin && vistaActiva === 'admin' && (
+        {permisos.esStaff && vistaActiva === 'admin' && (
           <AdminPanel
+            rolAcceso={rolAcceso}
             jugadores={jugadores}
             setJugadores={setJugadores}
             horarios={horarios}
@@ -2371,6 +2388,7 @@ export default function App() {
         <RegistroJugadorModal
           clubConfig={clubConfig}
           jugadoresExistentes={jugadores}
+          accessCodes={accessCodes}
           onRegistrar={handleRegistrarJugadorPublico}
           onVincularPadron={handleVincularPadron}
           modoInicial={modoRegistroInicial}

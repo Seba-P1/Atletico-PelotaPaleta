@@ -112,31 +112,31 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             {esSuperAdmin && (
-              <>
-                <button
-                  onClick={() => setVistaActiva('torneo')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition whitespace-nowrap cursor-pointer ${
-                    vistaActiva === 'torneo'
-                      ? 'text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/50'
-                      : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-900/60'
-                  }`}
-                >
-                  <Trophy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Gestor de Torneos</span>
-                </button>
+              <button
+                onClick={() => setVistaActiva('torneo')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition whitespace-nowrap cursor-pointer ${
+                  vistaActiva === 'torneo'
+                    ? 'text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/50'
+                    : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-900/60'
+                }`}
+              >
+                <Trophy className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Gestor de Torneos</span>
+              </button>
+            )}
 
-                <button
-                  onClick={() => setVistaActiva('admin')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition whitespace-nowrap cursor-pointer ${
-                    vistaActiva === 'admin'
-                      ? 'text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-700/60 shadow-xs'
-                      : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-900/60'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Panel Comisión</span>
-                </button>
-              </>
+            {esStaff && (
+              <button
+                onClick={() => setVistaActiva('admin')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition whitespace-nowrap cursor-pointer ${
+                  vistaActiva === 'admin'
+                    ? 'text-emerald-700 dark:text-emerald-300 font-bold bg-emerald-100/70 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-700/60 shadow-xs'
+                    : 'hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-900/60'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>{esSuperAdmin ? 'Panel Comisión' : 'Turnos y Stock'}</span>
+              </button>
             )}
           </nav>
 

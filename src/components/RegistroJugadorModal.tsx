@@ -22,7 +22,12 @@ import {
   Users,
   UserCheck,
 } from 'lucide-react';
-import { validarReclamoFichaPadron } from '../utils/authLogic';
+import {
+  AccessCodesConfig,
+  DEFAULT_ACCESS_CODES,
+  resolverCodigoAcceso,
+  validarReclamoFichaPadron,
+} from '../utils/authLogic';
 
 export interface NuevoJugadorRegistroInput {
   nombrePila: string;
@@ -41,6 +46,7 @@ export interface NuevoJugadorRegistroInput {
   contactoEmergencia?: string;
   observaciones?: string;
   codigoAcceso?: string;
+  soloCantina?: boolean;
 }
 
 export interface VincularPadronInput {
@@ -58,6 +64,7 @@ export interface VincularPadronInput {
 interface RegistroJugadorModalProps {
   clubConfig: ClubConfig;
   jugadoresExistentes: Jugador[];
+  accessCodes?: AccessCodesConfig;
   onRegistrar: (datos: NuevoJugadorRegistroInput) => Promise<void>;
   onVincularPadron?: (datos: VincularPadronInput) => Promise<void>;
   modoInicial?: 'padron' | 'nuevo';
@@ -68,6 +75,7 @@ interface RegistroJugadorModalProps {
 export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
   clubConfig,
   jugadoresExistentes,
+  accessCodes = DEFAULT_ACCESS_CODES,
   onRegistrar,
   onVincularPadron,
   modoInicial,
@@ -123,6 +131,12 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
 
   const [guardando, setGuardando] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const esRegistroCantina = useMemo(() => {
+    const clean = codigoAcceso.trim();
+    if (!clean) return false;
+    return resolverCodigoAcceso(clean, accessCodes).rol === 'cantinero';
+  }, [codigoAcceso, accessCodes]);
 
   const jugadoresFiltrados = useMemo(() => {
     const q = filtroBusqueda.trim().toLowerCase();
@@ -217,10 +231,10 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
       return;
     }
     if (tel.length < 6) {
-      setErrorMsg('Ingresá un teléfono o WhatsApp válido para coordinar tus partidos.');
+      setErrorMsg('Ingresá un teléfono o WhatsApp válido.');
       return;
     }
-    if (!fechaNacimiento) {
+    if (!esRegistroCantina && !fechaNacimiento) {
       setErrorMsg('Seleccioná tu fecha de nacimiento.');
       return;
     }
@@ -232,25 +246,27 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
       setErrorMsg('Elegí una contraseña de al menos 6 caracteres para poder ingresar luego.');
       return;
     }
-    if (emerg.length < 5) {
+    if (!esRegistroCantina && emerg.length < 5) {
       setErrorMsg('Ingresá un contacto de emergencia (nombre y teléfono).');
       return;
     }
 
-    const nombreCompleto = `${nom} ${ape}`.toLowerCase();
-    const dniDuplicado = jugadoresExistentes.some(
-      (j) => (j.dni || '').replace(/[^0-9]/g, '') === dniLimpio
-    );
-    if (dniDuplicado) {
-      setErrorMsg('Ya existe un pelotari registrado con ese DNI en el padrón del club. Si ya figurás, podés validar tu perfil en la otra pestaña.');
-      return;
-    }
-    const nombreDuplicado = jugadoresExistentes.some(
-      (j) => j.nombre.trim().toLowerCase() === nombreCompleto
-    );
-    if (nombreDuplicado) {
-      setErrorMsg('Ya existe un pelotari registrado con ese nombre y apellido en el padrón.');
-      return;
+    if (!esRegistroCantina) {
+      const nombreCompleto = `${nom} ${ape}`.toLowerCase();
+      const dniDuplicado = jugadoresExistentes.some(
+        (j) => (j.dni || '').replace(/[^0-9]/g, '') === dniLimpio
+      );
+      if (dniDuplicado) {
+        setErrorMsg('Ya existe un pelotari registrado con ese DNI en el padrón del club. Si ya figurás, podés validar tu perfil en la otra pestaña.');
+        return;
+      }
+      const nombreDuplicado = jugadoresExistentes.some(
+        (j) => j.nombre.trim().toLowerCase() === nombreCompleto
+      );
+      if (nombreDuplicado) {
+        setErrorMsg('Ya existe un pelotari registrado con ese nombre y apellido en el padrón.');
+        return;
+      }
     }
 
     setGuardando(true);
@@ -266,19 +282,20 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
         nombrePila: nom,
         apellido: ape,
         dni: dniLimpio,
-        fechaNacimiento,
+        fechaNacimiento: esRegistroCantina ? undefined : fechaNacimiento,
         email: em,
         password: password.trim(),
         telefono: tel,
-        localidad: localidad.trim() || 'Río Colorado',
+        localidad: esRegistroCantina ? undefined : localidad.trim() || 'Río Colorado',
         rol,
         categoria,
         manoHabil,
-        esSocioClub,
-        numeroSocio: esSocioClub ? numeroSocio.trim() || undefined : undefined,
-        contactoEmergencia: emerg,
-        observaciones: obsFinal || undefined,
+        esSocioClub: esRegistroCantina ? false : esSocioClub,
+        numeroSocio: !esRegistroCantina && esSocioClub ? numeroSocio.trim() || undefined : undefined,
+        contactoEmergencia: esRegistroCantina ? undefined : emerg,
+        observaciones: esRegistroCantina ? undefined : obsFinal || undefined,
         codigoAcceso: codigoAcceso.trim() ? codigoAcceso.trim().toUpperCase() : undefined,
+        soloCantina: esRegistroCantina,
       });
     } catch (err) {
       setErrorMsg(
@@ -289,8 +306,8 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto">
+      <div className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4 my-auto min-h-[75vh] sm:min-h-[640px] max-h-[94vh] overflow-y-auto flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div>
@@ -369,38 +386,47 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
               </div>
 
               {!jugadorSeleccionado ? (
-                <div className="relative">
+                <div className="space-y-2.5">
                   <button
                     type="button"
                     aria-expanded={dropdownAbierto}
                     onClick={() => setDropdownAbierto((prev) => !prev)}
-                    className="w-full flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl px-3.5 py-3 text-left transition cursor-pointer"
+                    className="w-full flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 rounded-xl px-4 py-3.5 text-left transition cursor-pointer"
                   >
-                    <span className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
+                    <span className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
                       <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="font-medium text-xs">Elegí tu nombre de la lista del padrón...</span>
+                      <span className="font-semibold text-sm">Elegí tu nombre de la lista del padrón...</span>
                     </span>
                     <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${dropdownAbierto ? 'rotate-180' : ''}`} />
                   </button>
 
                   {dropdownAbierto && (
-                    <div className="absolute top-full left-0 right-0 z-30 mt-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden p-2 space-y-2">
+                    <div className="rounded-xl bg-white dark:bg-slate-900 border-2 border-emerald-500/40 dark:border-emerald-700/60 shadow-lg overflow-hidden p-3 space-y-3">
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           value={filtroBusqueda}
                           onChange={(e) => setFiltroBusqueda(e.target.value)}
-                          placeholder="Escribí tu nombre o apellido para filtrar..."
+                          placeholder="Escribí tu nombre o apellido para buscar..."
                           autoFocus
-                          className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
+                          className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-sm font-medium text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
                         />
                       </div>
 
-                      <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                      <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <span>
+                          {filtroBusqueda.trim()
+                            ? `Resultados encontrados: ${jugadoresFiltrados.length}`
+                            : `Lista completa (${jugadoresFiltrados.length} pelotaris)`}
+                        </span>
+                        <span>Tocá tu nombre para seleccionarlo</span>
+                      </div>
+
+                      <div className="max-h-72 sm:max-h-80 overflow-y-auto space-y-1.5 pr-1">
                         {jugadoresFiltrados.length === 0 ? (
-                          <div className="p-3 text-center text-slate-400 text-xs">
-                            No encontramos jugadores con ese nombre. Probá con otra búsqueda o usá la pestaña "Soy pelotari nuevo".
+                          <div className="p-4 text-center text-slate-500 dark:text-slate-400 text-xs bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                            No encontramos jugadores con ese nombre. Probá con otra búsqueda o usá la pestaña &quot;Soy pelotari nuevo&quot;.
                           </div>
                         ) : (
                           jugadoresFiltrados.map((j) => (
@@ -408,16 +434,18 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
                               key={j.id}
                               type="button"
                               onClick={() => handleSeleccionarJugador(j)}
-                              className="w-full flex items-center justify-between gap-2 p-2 rounded-lg text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-transparent hover:border-emerald-200 dark:hover:border-emerald-800 transition cursor-pointer"
+                              className="w-full flex items-center justify-between gap-3 p-3 rounded-xl text-left bg-slate-50/70 dark:bg-slate-800/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200/80 dark:border-slate-700/60 hover:border-emerald-400 dark:hover:border-emerald-600 transition cursor-pointer"
                             >
-                              <div>
-                                <div className="font-bold text-slate-900 dark:text-white text-xs">{j.nombre}</div>
-                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <div className="min-w-0">
+                                <div className="font-extrabold text-slate-900 dark:text-white text-sm truncate">
+                                  {j.nombre}
+                                </div>
+                                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                   Cat. {j.categoria || '2da'} · {j.rol || 'Delantero'}
                                 </div>
                               </div>
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                className={`text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 ${
                                   j.email
                                     ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
                                     : 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
@@ -570,7 +598,7 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
                         type="text"
                         value={codigoAccesoPadron}
                         onChange={(e) => setCodigoAccesoPadron(e.target.value.toUpperCase())}
-                        placeholder="Ej: COMISION-CARC o CANTINA-CARC (opcional)"
+                        placeholder="EJ: CODIGO..."
                         className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-wider text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
                       />
                     </div>
@@ -616,6 +644,44 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
         {/* ----------------- MODO NUEVO PELOTARI ----------------- */}
         {modoActivo === 'nuevo' && (
           <form onSubmit={handleSubmitNuevo} className="space-y-4 text-xs">
+            {/* Código institucional (al inicio para simplificar registro de Cantina) */}
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setMostrarCodigoStaff((v) => !v)}
+                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-900/60 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>¿Tenés código de acceso para Comisión Directiva o Cantina?</span>
+                </span>
+                <ChevronDown className={`w-4 h-4 transition-transform ${mostrarCodigoStaff ? 'rotate-180' : ''}`} />
+              </button>
+
+              {mostrarCodigoStaff && (
+                <div className="px-4 pb-3.5 pt-2 space-y-2 border-t border-slate-200/70 dark:border-slate-800">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Si integrás la Comisión Directiva o trabajás en la Cantina, ingresá el código institucional provisto por el club para habilitar tu panel automáticamente.
+                  </p>
+                  <input
+                    type="text"
+                    value={codigoAcceso}
+                    onChange={(e) => setCodigoAcceso(e.target.value.toUpperCase())}
+                    placeholder="EJ: CODIGO..."
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-wider text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
+                  />
+                  {esRegistroCantina && (
+                    <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        Modo Cantina activado: solo completá Nombre, Apellido, DNI, Teléfono y tu Email/Contraseña. No necesitás completar datos de pelotari.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Bloque 1: Datos Personales */}
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
@@ -666,18 +732,20 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Fecha de Nacimiento *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={fechaNacimiento}
-                    onChange={(e) => setFechaNacimiento(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
+                {!esRegistroCantina && (
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      Fecha de Nacimiento *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={fechaNacimiento}
+                      onChange={(e) => setFechaNacimiento(e.target.value)}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
@@ -693,18 +761,20 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Localidad
-                  </label>
-                  <input
-                    type="text"
-                    value={localidad}
-                    onChange={(e) => setLocalidad(e.target.value)}
-                    placeholder="Río Colorado"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
+                {!esRegistroCantina && (
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      Localidad
+                    </label>
+                    <input
+                      type="text"
+                      value={localidad}
+                      onChange={(e) => setLocalidad(e.target.value)}
+                      placeholder="Río Colorado"
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
@@ -745,8 +815,10 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
               </div>
             </div>
 
-            {/* Bloque 2: Perfil Deportivo y Club */}
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
+            {!esRegistroCantina && (
+              <>
+                {/* Bloque 2: Perfil Deportivo y Club */}
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 2. Perfil Deportivo y Relación con el Club
               </div>
@@ -884,42 +956,18 @@ export const RegistroJugadorModal: React.FC<RegistroJugadorModalProps> = ({
                 <span>Tu DNI y fecha de nacimiento quedan respaldados para el seguro deportivo obligatorio del Trinquete.</span>
               </div>
             </div>
-
-            {/* Bloque 4 Opcional: Código de Comisión Directiva o Cantina */}
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setMostrarCodigoStaff((v) => !v)}
-                className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-900/60 transition cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>¿Tenés código de acceso para Comisión Directiva o Cantina?</span>
-                </span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${mostrarCodigoStaff ? 'rotate-180' : ''}`} />
-              </button>
-
-              {mostrarCodigoStaff && (
-                <div className="px-4 pb-3.5 pt-1 space-y-2 border-t border-slate-200/70 dark:border-slate-800">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Si integrás la Comisión Directiva o trabajás en la Cantina, ingresá el código institucional provisto por el club para habilitar tu panel automáticamente con tu propia cuenta.
-                  </p>
-                  <input
-                    type="text"
-                    value={codigoAcceso}
-                    onChange={(e) => setCodigoAcceso(e.target.value.toUpperCase())}
-                    placeholder="Ej: Código de Comisión o Código de Cantina (opcional)"
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase tracking-wider text-slate-900 dark:text-white focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
-              )}
-            </div>
+              </>
+            )}
 
             <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Tus datos se guardan en el padrón oficial del club.</span>
+                  <span>
+                    {esRegistroCantina
+                      ? 'Tu cuenta de Cantina y Turnos se activa con tu email y contraseña.'
+                      : 'Tus datos se guardan en el padrón oficial del club.'}
+                  </span>
                 </span>
                 {onIrAIngresar && (
                   <button

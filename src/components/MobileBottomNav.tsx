@@ -167,7 +167,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     >
       <div
         className={`grid ${
-          esSuperAdmin ? 'grid-cols-4' : 'grid-cols-2'
+          esSuperAdmin ? 'grid-cols-4' : 'grid-cols-3'
         } items-stretch h-[58px] max-w-lg mx-auto px-1`}
       >
         <button
@@ -219,57 +219,55 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         </button>
 
         {esSuperAdmin && (
-          <>
-            <button
-              type="button"
-              onClick={() => onSeleccionarVistaAdmin('torneo')}
-              className={`relative flex flex-col items-center justify-center min-h-[44px] min-w-[44px] px-1 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden ${
-                vistaActiva === 'torneo'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-slate-500 dark:text-slate-400 active:text-slate-900 dark:active:text-white'
-              }`}
-            >
-              {vistaActiva === 'torneo' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 w-8 h-0.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
-                />
-              )}
-              <Trophy
-                className="w-5 h-5 mb-0.5"
-                strokeWidth={vistaActiva === 'torneo' ? 2.4 : 1.9}
+          <button
+            type="button"
+            onClick={() => onSeleccionarVistaAdmin('torneo')}
+            className={`relative flex flex-col items-center justify-center min-h-[44px] min-w-[44px] px-1 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden ${
+              vistaActiva === 'torneo'
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-slate-500 dark:text-slate-400 active:text-slate-900 dark:active:text-white'
+            }`}
+          >
+            {vistaActiva === 'torneo' && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 w-8 h-0.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
               />
-              <span className="text-[10px] font-bold tracking-tight whitespace-nowrap truncate">
-                Torneos
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleTapPanel}
-              aria-expanded={vistaActiva === 'admin' ? sheetAdminAbierto : undefined}
-              className={`relative flex flex-col items-center justify-center min-h-[44px] min-w-[44px] px-1 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden ${
-                vistaActiva === 'admin'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : 'text-slate-500 dark:text-slate-400 active:text-slate-900 dark:active:text-white'
-              }`}
-            >
-              {vistaActiva === 'admin' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 w-8 h-0.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
-                />
-              )}
-              <SlidersHorizontal
-                className="w-5 h-5 mb-0.5"
-                strokeWidth={vistaActiva === 'admin' ? 2.4 : 1.9}
-              />
-              <span className="text-[10px] font-bold tracking-tight whitespace-nowrap truncate">
-                Comisión
-              </span>
-            </button>
-          </>
+            )}
+            <Trophy
+              className="w-5 h-5 mb-0.5"
+              strokeWidth={vistaActiva === 'torneo' ? 2.4 : 1.9}
+            />
+            <span className="text-[10px] font-bold tracking-tight whitespace-nowrap truncate">
+              Torneos
+            </span>
+          </button>
         )}
+
+        <button
+          type="button"
+          onClick={handleTapPanel}
+          aria-expanded={vistaActiva === 'admin' ? sheetAdminAbierto : undefined}
+          className={`relative flex flex-col items-center justify-center min-h-[44px] min-w-[44px] px-1 transition-colors duration-150 cursor-pointer focus-visible:outline-hidden ${
+            vistaActiva === 'admin'
+              ? 'text-emerald-700 dark:text-emerald-400'
+              : 'text-slate-500 dark:text-slate-400 active:text-slate-900 dark:active:text-white'
+          }`}
+        >
+          {vistaActiva === 'admin' && (
+            <span
+              aria-hidden="true"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+            />
+          )}
+          <SlidersHorizontal
+            className="w-5 h-5 mb-0.5"
+            strokeWidth={vistaActiva === 'admin' ? 2.4 : 1.9}
+          />
+          <span className="text-[10px] font-bold tracking-tight whitespace-nowrap truncate">
+            {esSuperAdmin ? 'Comisión' : 'Stock/Turnos'}
+          </span>
+        </button>
       </div>
     </nav>
   );
