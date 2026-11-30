@@ -2077,12 +2077,16 @@ export default function App() {
             abrirLogin();
             return;
           }
-          if ((v === 'admin' || v === 'torneo') && !permisos.esSuperAdmin) {
+          if (v === 'torneo' && !permisos.esSuperAdmin) {
             if (!permisos.esStaff) {
               abrirLogin();
             } else {
               mostrarToast('Acceso exclusivo para la Comisión Directiva.');
             }
+            return;
+          }
+          if (v === 'admin' && !permisos.esStaff) {
+            abrirLogin();
             return;
           }
           if (v === 'torneo') {
@@ -2286,12 +2290,16 @@ export default function App() {
             abrirLogin();
             return;
           }
-          if ((v === 'admin' || v === 'torneo') && !permisos.esSuperAdmin) {
+          if (v === 'torneo' && !permisos.esSuperAdmin) {
             if (!permisos.esStaff) {
               abrirLogin();
             } else {
               mostrarToast('Acceso exclusivo para la Comisión Directiva.');
             }
+            return;
+          }
+          if (v === 'admin' && !permisos.esStaff) {
+            abrirLogin();
             return;
           }
           if (v === 'torneo') {
@@ -2303,7 +2311,7 @@ export default function App() {
           }
         }}
         onToggleSheetAdmin={() => {
-          if (permisos.esSuperAdmin) {
+          if (permisos.esStaff) {
             setSheetAdminAbierto((prev) => !prev);
           }
         }}
